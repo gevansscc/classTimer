@@ -32,7 +32,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #0a5bd3;outline-offse
 #fill{height:100%;width:0;background:currentColor}
 #mark{position:absolute;top:-8px;bottom:-8px;width:3px;background:currentColor}
 .lab{position:absolute;top:26px;font-size:15px;font-weight:600;white-space:nowrap}
-#m5{transform:translateX(-50%)}#m7{right:0}
+#m5{transform:translateX(-50%)}.long #m5{transform:translateX(-100%)}#m7{right:0}
 .row{display:flex;flex-wrap:wrap;gap:10px}
 .main{background:var(--ink);border-color:var(--ink);color:#fff;padding-inline:28px}
 .over .main{background:#fff;border-color:#fff;color:var(--red)}
@@ -94,9 +94,12 @@ h2{font-size:18px;font-weight:700}
 </section>
 <script>
 {
-// ---- Change these two numbers to change the timing (minutes) ----
-const TARGET = 5;   // turns yellow: time to wrap up
-const LIMIT  = 7;   // turns red: stop
+// ---- Timing (minutes). Set the session length in the address: ?time=10 ----
+const DEFAULT = 5;  // used when the address has no valid time
+const EXTRA   = 2;  // every session stops this long after its set time
+const asked  = Number(new URLSearchParams(location.search).get('time'));
+const TARGET = asked >= 1 && asked <= 60 ? Math.round(asked) : DEFAULT;   // turns yellow: wrap up
+const LIMIT  = TARGET + EXTRA;                                            // turns red: stop
 
 const $ = id => document.getElementById(id), KEY = 'review-queue-v1', MIN = 60000;
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -142,7 +145,7 @@ function tick() {
     : p === 'over' ? `Time is up, ${mmss(ms - LIMIT * MIN)} over` : paused ? 'Paused' : p === 'wrap' ? `Wrap up, ${mmss(LIMIT * MIN - ms + 999)} left` : 'In review';
   if (p !== phase) {
     const was = phase; phase = p;
-    if (was === 'ok' && p === 'wrap') { beep(1); $('say').textContent = 'Five minutes. Wrap up.'.replace('Five', TARGET); }
+    if (was === 'ok' && p === 'wrap') { beep(1); $('say').textContent = `${TARGET} minute${TARGET > 1 ? 's' : ''}. Wrap up.`; }
     if ((was === 'wrap' || was === 'ok') && p === 'over') { beep(3); $('say').textContent = 'Time is up.'; }
   }
   document.title = on ? `${mmss(ms)} ${st.cur.name}` : 'Review queue';
@@ -169,7 +172,7 @@ function draw() {
   $('empty').hidden = k > 0; $('list').hidden = !k;
   $('sum').textContent = k ? `${k} waiting: about ${k * TARGET} min, ${k * LIMIT} at most` : ''; $('sum').hidden = !k;
   $('doneBox').hidden = !st.done.length;
-  $('done').replaceChildren(...st.done.map(d => { const li = document.createElement('li'), n = document.createElement('span'), t = document.createElement('span'); n.textContent = d.name; t.textContent = mmss(d.ms); if (d.ms >= LIMIT * MIN + 1000) t.className = 'late'; li.append(n, t); return li; }));
+  $('done').replaceChildren(...st.done.map(d => { const li = document.createElement('li'), n = document.createElement('span'), t = document.createElement('span'); n.textContent = d.name; t.textContent = mmss(d.ms); if (d.late) t.className = 'late'; li.append(n, t); return li; }));
   $('mute').textContent = st.mute ? 'Turn sound on' : 'Turn sound off';
   $('clear').hidden = !k && !on && !st.done.length;
   awake(on && !!st.cur.since); tick();
@@ -185,7 +188,7 @@ $('add').onsubmit = e => {
 };
 $('go').onclick = () => {
   const c = copy();
-  if (st.cur) { const d = {name: st.cur.name, ms: spent()}; st.done.push(d); st.cur = null; tell(`${d.name} done in ${mmss(d.ms)}.`, c); }
+  if (st.cur) { const d = {name: st.cur.name, ms: spent(), late: spent() >= LIMIT * MIN + 1000}; st.done.push(d); st.cur = null; tell(`${d.name} done in ${mmss(d.ms)}.`, c); }
   else if (st.q.length) { const s = st.q.shift(); st.cur = {...s, acc: 0, since: Date.now()}; phase = 'ok'; tell(''); try { audio ??= new AudioContext(); audio.resume(); } catch {} }
   save();
 };
@@ -201,7 +204,7 @@ addEventListener('storage', e => { if (e.key === KEY) { load(); draw(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
 
 $('mark').style.left = $('m5').style.left = TARGET / LIMIT * 100 + '%';
-$('m5').innerHTML = `${TARGET} min<span>, wrap up</span>`; $('m7').innerHTML = `${LIMIT} min<span>, stop</span>`;
+$('bar').className = TARGET > 7 ? 'long' : ''; $('m5').innerHTML = `${TARGET} min<span>, wrap up</span>`; $('m7').innerHTML = `${LIMIT} min<span>, stop</span>`;
 load(); draw(); setInterval(tick, 250); setInterval(draw, 30000); if (innerWidth > 820) $('name').focus();
 }
 </script>
