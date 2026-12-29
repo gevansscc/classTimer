@@ -32,20 +32,31 @@ Allow about 15 minutes, on a computer. Firebase sometimes renames its menus, so 
 
 1. On the project overview, choose **Add app**, then the **Web** icon (`</>`).
 2. Give it any nickname. Leave Firebase Hosting off. Choose **Register app**.
-3. Copy the `firebaseConfig` values into `config.js`, in place of `null`. Keep the word `export` at the start of the line.
+3. Copy the `firebaseConfig` values into `config.js`, in place of `null`. Leave the `classes` list above it alone. Keep the word `export` at the start of the line.
 
 ## 6. Check it before class
 
-1. Open the timer page and choose **Sign in**. The QR code should appear.
+1. Open the timer page, pick a class and choose **Sign in**. The QR code should appear.
 2. Scan it with your phone, not signed in, and add a name. It should appear on the timer page.
-3. Choose **Clear everyone** twice, then try the old QR link again. It should be refused.
+3. Open a second class in another tab. Its list should be empty, with a different code.
+4. Choose **Clear everyone** twice, then try the old QR link again. It should be refused.
+
+## Adding classes and instructors
+
+**A class you teach:** add one line to `classes` in `config.js`. Nothing changes in Firebase.
+
+**A class someone else teaches:**
+
+1. Add its line to `classes` in `config.js`.
+2. In the Firebase console, open the Firestore **Rules** tab and add the class and their Google email to `instructors()`, following the example there. Choose **Publish**.
+3. Send them the class link. They sign in with their own account and can open only their own class.
 
 ## What is public, and what protects the list
 
 The values in `config.js` are not secret. Every visitor's browser downloads them. These protect the list:
 
-- **Access rules:** students can only add a short name. Only your account can read, change or delete names.
-- **Class code:** the QR code holds a code that changes when you clear the list, and stops working 4 hours after the timer page was last open.
+- **Access rules:** students can only add a short name. Only you, and an instructor you add for a class, can read, change or delete its names.
+- **Class code:** the QR code holds a code for one class. It changes when you clear the list, and stops working 4 hours after the timer page was last open.
 - **Free plan:** with no payment card, misuse can't create a bill.
 
 Optional: in the Google Cloud console, under **APIs & Services > Credentials**, limit the browser key to the websites `https://gevansscc.github.io/*` and `https://YOUR-PROJECT.firebaseapp.com/*`. Sign-in needs the second one.

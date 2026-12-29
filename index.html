@@ -65,6 +65,11 @@ form button{background:var(--ink);color:#fff;border-color:var(--ink);font-size:1
 #show{border:0;padding:clamp(16px,3vmin,40px);width:100vw;height:100vh;max-width:none;max-height:none;background:#fff;color:var(--ink);text-align:center}
 #show[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.6vmin}
 #bigQr{width:min(64vh,86vw)}#show p{font-size:clamp(17px,2.6vmin,34px);overflow-wrap:anywhere}#show .code{font-size:clamp(34px,7vmin,84px)}
+#className{font-size:19px;font-weight:650;margin-bottom:2px}#foot a{color:inherit;font-weight:500;padding:9px 0}
+.pick{display:block}.pick #stage,.pick #side{display:none}
+#pick{min-height:100%;background:var(--blue);padding:clamp(28px,7vw,96px)}#pick h1{font-size:clamp(34px,5vw,72px)}
+#noClass{font-weight:600;margin:12px 0}#classes{list-style:none;max-width:560px;border-top:2px solid var(--ink)}
+#classes a{display:block;padding:14px 0;border-bottom:2px solid var(--ink);color:inherit;text-decoration:none;font-size:28px;font-weight:700}#classes a:hover{padding-left:12px}#classes a:focus-visible{outline:3px solid #0a5bd3;outline-offset:3px}
 h2{font-size:18px;font-weight:700}
 #done{list-style:none;color:var(--soft);font-size:16px}
 #done li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line)}
@@ -77,6 +82,9 @@ h2{font-size:18px;font-weight:700}
 </style>
 </head>
 <body>
+<section id="pick" hidden>
+  <h1>Which class is this?</h1><p id="noClass"></p><ul id="classes"></ul>
+</section>
 <main id="stage">
   <p id="state">Ready when you are</p>
   <p id="who">Add a name to begin</p>
@@ -90,7 +98,7 @@ h2{font-size:18px;font-weight:700}
   <p class="sr" id="say" aria-live="assertive"></p>
 </main>
 <section id="side" aria-label="Sign-up list">
-  <h1>Storyboard and sketch review</h1>
+  <div><p id="className"></p><h1>Storyboard and sketch review</h1></div>
   <div id="join" hidden>
     <button id="qr" type="button" aria-label="Show the QR code full screen"></button>
     <div><p><strong>Scan to join.</strong> First name or nickname only.</p><p class="url"></p><p>Code <span class="code"></span></p></div>
@@ -105,24 +113,33 @@ h2{font-size:18px;font-weight:700}
   <p id="sum"></p>
   <div><ol id="list"></ol><p id="empty">No one is waiting. Type your name above to join the list.</p></div>
   <div id="doneBox" hidden><h2>Reviewed today</h2><ul id="done"></ul></div>
-  <div id="foot"><button id="mute" type="button"></button><button id="clear" type="button">Clear everyone</button><span id="where">Names stay on this computer and clear the next day.</span><button id="out" type="button" hidden>Sign out</button></div>
+  <div id="foot"><button id="mute" type="button"></button><button id="clear" type="button">Clear everyone</button><a href="./">Change class</a><span id="where">Names stay on this computer and clear the next day.</span><button id="out" type="button" hidden>Sign out</button></div>
 </section>
 <dialog id="show" aria-label="Join the review line">
-  <h1>Join the review line</h1><div id="bigQr"></div>
+  <h1 id="showTitle">Join the review line</h1><div id="bigQr"></div>
   <p class="url"></p><p>Code <span class="code"></span></p>
   <button id="shut" type="button">Back to the timer</button>
 </dialog>
 <script type="module">
-import {firebaseConfig} from './config.js';
-{
+import {firebaseConfig, classes} from './config.js';
+const CLS = (new URLSearchParams(location.search).get('class') || '').toLowerCase(), ROOM = Object.hasOwn(classes, CLS) ? classes[CLS] : null;
+if (!ROOM) {   // no class in the address: choose one
+  document.body.className = 'pick'; document.getElementById('pick').hidden = false;
+  if (CLS) document.getElementById('noClass').textContent = `There's no class called "${CLS}" in config.js.`;
+  document.getElementById('classes').replaceChildren(...Object.entries(classes).map(([k, c]) => {
+    const li = document.createElement('li'), a = document.createElement('a'), u = new URL(location.href); u.searchParams.set('class', k);
+    a.href = u.search; a.textContent = c.name; li.append(a); return li;
+  }));
+} else {
+document.getElementById('className').textContent = ROOM.name;
 // ---- Timing (minutes). Set the session length in the address: ?time=10 ----
-const DEFAULT = 5;  // used when the address has no valid time
+const DEFAULT = ROOM.time >= 1 && ROOM.time <= 60 ? Math.round(ROOM.time) : 5;  // from config.js
 const EXTRA   = 2;  // every session stops this long after its set time
 const asked  = Number(new URLSearchParams(location.search).get('time'));
 const TARGET = asked >= 1 && asked <= 60 ? Math.round(asked) : DEFAULT;   // turns yellow: wrap up
 const LIMIT  = TARGET + EXTRA;                                            // turns red: stop
 
-const $ = id => document.getElementById(id), KEY = 'review-queue-v1', MIN = 60000;
+const $ = id => document.getElementById(id), KEY = 'review-queue-v2-' + CLS, MIN = 60000;
 const today = () => new Date().toLocaleDateString('en-CA');
 const blank = () => ({day: today(), q: [], cur: null, done: [], mute: false});
 let st = blank(), undo = null, phase = '', armed = 0, audio = null, lock = null;
@@ -170,7 +187,7 @@ function tick() {
     if (was === 'ok' && p === 'wrap') { beep(1); $('say').textContent = `${TARGET} minute${TARGET > 1 ? 's' : ''}. Wrap up.`; }
     if ((was === 'wrap' || was === 'ok') && p === 'over') { beep(3); $('say').textContent = 'Time is up.'; }
   }
-  document.title = on ? `${mmss(ms)} ${st.cur.name}` : 'Review queue';
+  document.title = on ? `${mmss(ms)} ${st.cur.name}` : `${ROOM.name} reviews`;
 }
 
 function draw() {
@@ -228,12 +245,13 @@ $('bar').className = TARGET > 7 ? 'long' : ''; $('m5').innerHTML = `${TARGET} mi
 load(); draw(); setInterval(tick, 250); setInterval(draw, 30000); if (innerWidth > 820) $('name').focus();
 
 // ---- Phone sign-up (Firebase). Skipped while config.js has no settings. ----
+// Each class has its own set, under classes/<class>/.
 // teacher/board: the whole list, teacher only.  teacher/session: today's code, teacher only.
 // live/status: order of the line with no names, public.  signups: names waiting to be picked up.
 const HOURS = 4;            // a code stops working this long after the last activity
 const LETTERS = 'ABCDEFGHJKMNPQRTUVWXY346789';
 let sdk = null, db = null, ready = false, code = '', taken = [], shown = '';
-const at = (...p) => sdk.doc(db, ...p);
+const at = (...p) => sdk.doc(db, 'classes', CLS, ...p);
 function newCode() { code = Array.from(crypto.getRandomValues(new Uint32Array(5)), n => LETTERS[n % LETTERS.length]).join(''); }
 const cloud = (text, button) => { $('cloud').hidden = !text; $('cloudMsg').textContent = text; $('sign').hidden = !button; $('sign').textContent = button || ''; };
 function push() {
@@ -251,10 +269,10 @@ function poster() {
   const u = new URL('join.html', location.href); u.search = ''; u.hash = '';
   document.querySelectorAll('.url').forEach(e => e.textContent = u.host + u.pathname);
   document.querySelectorAll('.code').forEach(e => e.textContent = code);
-  u.searchParams.set('c', code);
+  u.searchParams.set('class', CLS); u.searchParams.set('c', code);
   const q = sdk.qrcode(0, 'M'); q.addData(u.href); q.make();
   $('qr').innerHTML = $('bigQr').innerHTML = q.createSvgTag({scalable: true, margin: 8});
-  $('join').hidden = false;
+  $('showTitle').textContent = `Join the ${ROOM.name} review line`; $('join').hidden = false;
 }
 $('qr').onclick = () => $('show').showModal();
 $('shut').onclick = () => $('show').close();
@@ -301,7 +319,7 @@ function connect() {
       if (!ready) return begin();
       if (!s.metadata.hasPendingWrites && session && session.code) { code = session.code; poster(); }
     }, denied),
-    sdk.onSnapshot(sdk.collection(db, 'signups'), s => {
+    sdk.onSnapshot(sdk.collection(db, 'classes', CLS, 'signups'), s => {
       const list = s.docs.map(d => ({id: d.id, ...d.data({serverTimestamps: 'estimate'})})).sort((a, b) => a.at.toMillis() - b.at.toMillis());
       early.list = list; if (ready && list.length) take(list);
     }, denied)

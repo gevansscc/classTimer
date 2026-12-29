@@ -14,9 +14,21 @@ Phone sign-up needs a free Firebase project: see [SETUP.md](SETUP.md). Until the
 |---|---|
 | `index.html` | Timer, list and QR code, for the class screen |
 | `join.html` | Sign-up page students open |
-| `config.js` | Your Firebase web settings (public) |
+| `config.js` | Your class list and Firebase web settings (public) |
 | `firestore.rules` | Access rules to paste into Firebase |
 | `vendor/` | Firebase 13.5.1 (Apache 2.0) and qrcode-generator 2.0.4 (MIT), bundled |
+
+## Classes
+
+Each class has its own list, timer, QR code and link, so several can run at once.
+
+| Class | Address ending |
+|---|---|
+| GRD 401 | `?class=grd401` |
+| GRD 401, 10-minute sessions | `?class=grd401&time=10` |
+| Choose from a list | (nothing) |
+
+Add or remove classes in `config.js`. Each class can have its own usual session length there.
 
 ## Set the session length
 
@@ -24,11 +36,11 @@ Add `?time=` and a number of minutes (1 to 60) to the address. Every session sto
 
 | Address ending | Yellow | Red |
 |---|---|---|
-| (nothing) | 5:00 | 7:00 |
+| (no time) | 5:00 | 7:00 |
 | `?time=3` | 3:00 | 5:00 |
 | `?time=10` | 10:00 | 12:00 |
 
-To change the default or the 2 extra minutes, edit `DEFAULT` and `EXTRA` near the top of the script in `index.html`.
+To change the default or the 2 extra minutes, edit `time` in `config.js` for the session length, or `EXTRA` in `index.html` for the 2 minutes.
 
 ## Put it online
 
