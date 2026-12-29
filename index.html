@@ -55,6 +55,16 @@ form button{background:var(--ink);color:#fff;border-color:var(--ink);font-size:1
 .ic{min-height:44px;width:40px;padding:0;border:0;border-radius:6px;font-size:19px;color:var(--soft)}
 .ic:hover{background:#eef1f2;color:var(--ink)}.ic:disabled{opacity:.25;cursor:default}
 #empty{padding:22px 0;color:var(--soft);border-bottom:1px solid var(--line)}
+#join{display:flex;gap:18px;align-items:center}
+#qr{flex:none;width:150px;min-height:0;padding:0;border:0;border-radius:0;background:#fff;line-height:0}
+#qr svg,#bigQr svg{width:100%;height:auto;display:block}
+#join p{font-size:16px;overflow-wrap:anywhere}#join strong{font-weight:750}
+.code{font-size:30px;font-weight:800;letter-spacing:.1em;line-height:1.2}
+#cloud{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:15px;color:var(--soft)}
+#cloud button{color:var(--ink)}
+#show{border:0;padding:clamp(16px,3vmin,40px);width:100vw;height:100vh;max-width:none;max-height:none;background:#fff;color:var(--ink);text-align:center}
+#show[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.6vmin}
+#bigQr{width:min(64vh,86vw)}#show p{font-size:clamp(17px,2.6vmin,34px);overflow-wrap:anywhere}#show .code{font-size:clamp(34px,7vmin,84px)}
 h2{font-size:18px;font-weight:700}
 #done{list-style:none;color:var(--soft);font-size:16px}
 #done li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line)}
@@ -81,18 +91,29 @@ h2{font-size:18px;font-weight:700}
 </main>
 <section id="side" aria-label="Sign-up list">
   <h1>Storyboard and sketch review</h1>
+  <div id="join" hidden>
+    <button id="qr" type="button" aria-label="Show the QR code full screen"></button>
+    <div><p><strong>Scan to join.</strong> First name or nickname only.</p><p class="url"></p><p>Code <span class="code"></span></p></div>
+  </div>
+  <div id="cloud" hidden><span id="cloudMsg"></span><button id="sign" type="button">Sign in</button></div>
   <form id="add" autocomplete="off">
     <label class="sr" for="name">Your name</label>
-    <input id="name" maxlength="40" placeholder="Type your name" autocapitalize="words" spellcheck="false">
+    <input id="name" maxlength="24" placeholder="Type your name" autocapitalize="words" spellcheck="false">
     <button type="submit">Add me</button>
   </form>
   <p id="msg" role="status"></p>
   <p id="sum"></p>
   <div><ol id="list"></ol><p id="empty">No one is waiting. Type your name above to join the list.</p></div>
   <div id="doneBox" hidden><h2>Reviewed today</h2><ul id="done"></ul></div>
-  <div id="foot"><button id="mute" type="button"></button><button id="clear" type="button">Clear everyone</button><span>Names stay on this computer and clear the next day.</span></div>
+  <div id="foot"><button id="mute" type="button"></button><button id="clear" type="button">Clear everyone</button><span id="where">Names stay on this computer and clear the next day.</span><button id="out" type="button" hidden>Sign out</button></div>
 </section>
-<script>
+<dialog id="show" aria-label="Join the review line">
+  <h1>Join the review line</h1><div id="bigQr"></div>
+  <p class="url"></p><p>Code <span class="code"></span></p>
+  <button id="shut" type="button">Back to the timer</button>
+</dialog>
+<script type="module">
+import {firebaseConfig} from './config.js';
 {
 // ---- Timing (minutes). Set the session length in the address: ?time=10 ----
 const DEFAULT = 5;  // used when the address has no valid time
@@ -109,7 +130,8 @@ let st = blank(), undo = null, phase = '', armed = 0, audio = null, lock = null;
 function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.q)) st = s.day === today() ? s : {...blank(), mute: !!s.mute}; } catch {}
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} draw(); }
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+function save() { store(); push(); draw(); }
 const mmss = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const spent = () => !st.cur ? 0 : st.cur.acc + (st.cur.since ? Math.max(0, Date.now() - st.cur.since) : 0);
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -183,12 +205,12 @@ $('add').onsubmit = e => {
   const name = $('name').value.trim().replace(/\s+/g, ' ');
   if (!name) return $('name').focus();
   const same = s => s && s.name.toLowerCase() === name.toLowerCase();
-  if (st.q.some(same) || same(st.cur)) { tell(`${name} is already on the list. If that's someone else, add your last initial.`); return $('name').select(); }
+  if (st.q.some(same) || same(st.cur)) { tell(`${name} is already on the list. If that's someone else, use a nickname.`); return $('name').select(); }
   st.q.push({id: id(), name}); $('name').value = ''; tell(`${name}, you're number ${st.q.length}.`); save(); $('name').focus();
 };
 $('go').onclick = () => {
   const c = copy();
-  if (st.cur) { const d = {name: st.cur.name, ms: spent(), late: spent() >= LIMIT * MIN + 1000}; st.done.push(d); st.cur = null; tell(`${d.name} done in ${mmss(d.ms)}.`, c); }
+  if (st.cur) { const d = {name: st.cur.name, ms: spent(), late: spent() >= LIMIT * MIN + 1000}; st.done.push({...d, id: st.cur.id}); st.cur = null; tell(`${d.name} done in ${mmss(d.ms)}.`, c); }
   else if (st.q.length) { const s = st.q.shift(); st.cur = {...s, acc: 0, since: Date.now()}; phase = 'ok'; tell(''); try { audio ??= new AudioContext(); audio.resume(); } catch {} }
   save();
 };
@@ -198,14 +220,118 @@ $('mute').onclick = () => { st.mute = !st.mute; save(); if (!st.mute) beep(1); }
 $('clear').onclick = () => {
   if (!armed) { armed = setTimeout(() => { armed = 0; $('clear').textContent = 'Clear everyone'; }, 4000); $('clear').textContent = 'Press again to clear'; return; }
   clearTimeout(armed); armed = 0; $('clear').textContent = 'Clear everyone';
-  const c = copy(); st = {...blank(), mute: st.mute}; phase = ''; tell('List cleared.', c); save();
+  const c = copy(); st = {...blank(), mute: st.mute}; phase = ''; newCode(); tell('List cleared.', c); save();
 };
-addEventListener('storage', e => { if (e.key === KEY) { load(); draw(); } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
 
 $('mark').style.left = $('m5').style.left = TARGET / LIMIT * 100 + '%';
 $('bar').className = TARGET > 7 ? 'long' : ''; $('m5').innerHTML = `${TARGET} min<span>, wrap up</span>`; $('m7').innerHTML = `${LIMIT} min<span>, stop</span>`;
 load(); draw(); setInterval(tick, 250); setInterval(draw, 30000); if (innerWidth > 820) $('name').focus();
+
+// ---- Phone sign-up (Firebase). Skipped while config.js has no settings. ----
+// teacher/board: the whole list, teacher only.  teacher/session: today's code, teacher only.
+// live/status: order of the line with no names, public.  signups: names waiting to be picked up.
+const HOURS = 4;            // a code stops working this long after the last activity
+const LETTERS = 'ABCDEFGHJKMNPQRTUVWXY346789';
+let sdk = null, db = null, ready = false, code = '', taken = [], shown = '';
+const at = (...p) => sdk.doc(db, ...p);
+function newCode() { code = Array.from(crypto.getRandomValues(new Uint32Array(5)), n => LETTERS[n % LETTERS.length]).join(''); }
+const cloud = (text, button) => { $('cloud').hidden = !text; $('cloudMsg').textContent = text; $('sign').hidden = !button; $('sign').textContent = button || ''; };
+function push() {
+  if (!ready) return;
+  const b = sdk.writeBatch(db), {mute, ...board} = st;
+  b.set(at('teacher', 'board'), {json: JSON.stringify(board)});
+  b.set(at('teacher', 'session'), {code, until: sdk.Timestamp.fromMillis(Date.now() + HOURS * 60 * MIN)});
+  b.set(at('live', 'status'), {day: st.day, target: TARGET, cur: st.cur ? st.cur.id : null, order: st.q.map(s => s.id), done: st.done.map(d => d.id || '')});
+  taken.splice(0, 400).forEach(i => b.delete(at('signups', i)));   // the name now lives on the board only
+  b.commit().then(() => cloud(''), x => cloud(x.code === 'permission-denied' ? "This account can't change the list. Check the email in your Firestore rules." : "The list didn't save online. Phones may be out of date."));
+  poster();
+}
+function poster() {
+  if (!code || shown === code) return; shown = code;
+  const u = new URL('join.html', location.href); u.search = ''; u.hash = '';
+  document.querySelectorAll('.url').forEach(e => e.textContent = u.host + u.pathname);
+  document.querySelectorAll('.code').forEach(e => e.textContent = code);
+  u.searchParams.set('c', code);
+  const q = sdk.qrcode(0, 'M'); q.addData(u.href); q.make();
+  $('qr').innerHTML = $('bigQr').innerHTML = q.createSvgTag({scalable: true, margin: 16});
+  $('join').hidden = false;
+}
+$('qr').onclick = () => $('show').showModal();
+$('shut').onclick = () => $('show').close();
+
+function take(list) {   // names sent from phones, oldest first
+  const known = new Set([...st.q, ...st.done, ...(st.cur ? [st.cur] : [])].map(s => s.id));
+  for (const s of list) {
+    if (seen.has(s.id)) continue;
+    seen.add(s.id); taken.push(s.id);
+    if (known.has(s.id) || s.code !== code) continue;
+    const base = String(s.name).trim().replace(/\s+/g, ' ').slice(0, 24); if (!base) continue;
+    const used = new Set([...st.q, ...(st.cur ? [st.cur] : [])].map(x => x.name.toLowerCase()));
+    let name = base; for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} (${n})`;
+    st.q.push({id: s.id, name}); if (undo) undo.q.push({id: s.id, name});   // so Undo can't drop a new name
+  }
+  if (taken.length) save();
+}
+const seen = new Set(); let stops = [];
+function connect() {
+  let board, session, bGot = false, sGot = false; const early = {list: null};
+  const denied = x => { ready = false; cloud(x.code === 'permission-denied' ? "This account can't open the list. Check the email in your Firestore rules, or sign in with another account." : "Phone sign-up isn't connected. Refresh to try again.", 'Switch account'); };
+  const begin = () => {
+    if (ready || !bGot || !sGot) return;
+    let b = null; try { b = JSON.parse(board); } catch {}
+    const now = st.day === today() && b && b.day === today();
+    if (now) st = {...b, mute: st.mute}; else if (st.day !== today()) st = {...blank(), mute: st.mute};
+    if (now && session && session.code) code = session.code; else newCode();
+    ready = true; phase = ''; $('out').hidden = false;
+    $('where').textContent = 'Names are stored in your Firebase project until you clear them.';
+    cloud(''); save(); if (early.list) take(early.list);
+  };
+  stops = [
+    sdk.onSnapshot(at('teacher', 'board'), s => {
+      if (s.metadata.fromCache && !ready) return;
+      board = s.exists() ? s.data().json : null; bGot = true;
+      if (!ready) return begin();
+      if (s.metadata.hasPendingWrites || !board) return;
+      const {mute, ...mine} = st; if (board === JSON.stringify(mine)) return;
+      try { st = {...JSON.parse(board), mute}; undo = null; store(); draw(); } catch {}
+    }, denied),
+    sdk.onSnapshot(at('teacher', 'session'), s => {
+      if (s.metadata.fromCache && !ready) return;
+      session = s.data(); sGot = true;
+      if (!ready) return begin();
+      if (!s.metadata.hasPendingWrites && session && session.code) { code = session.code; poster(); }
+    }, denied),
+    sdk.onSnapshot(sdk.collection(db, 'signups'), s => {
+      const list = s.docs.map(d => ({id: d.id, ...d.data({serverTimestamps: 'estimate'})})).sort((a, b) => a.at.toMillis() - b.at.toMillis());
+      early.list = list; if (ready && list.length) take(list);
+    }, denied)
+  ];
+}
+if (firebaseConfig) {
+  cloud('Connecting to phone sign-up');
+  try {
+    sdk = await import('./vendor/teacher-sdk.js');
+    const app = sdk.initializeApp(firebaseConfig), auth = sdk.getAuth(app); db = sdk.getFirestore(app);
+    $('sign').onclick = () => sdk.signInWithPopup(auth, new sdk.GoogleAuthProvider().setCustomParameters({prompt: 'select_account'}))
+      .catch(x => cloud(x.code === 'auth/popup-blocked' ? 'Your browser blocked the sign-in window. Allow pop-ups for this page, then try again.'
+        : x.code === 'auth/unauthorized-domain' ? `Add ${location.hostname} to Authorized domains in Firebase Authentication.` : 'Sign-in did not finish. Try again.', 'Sign in'));
+    $('out').onclick = () => sdk.signOut(auth);
+    sdk.onAuthStateChanged(auth, u => {
+      stops.forEach(f => f()); stops = []; ready = false; $('join').hidden = $('out').hidden = true; shown = '';
+      $('where').textContent = 'Names stay on this computer and clear the next day.';
+      if (u) { cloud('Connecting to phone sign-up'); connect(); } else cloud('Sign in to open phone sign-up.', 'Sign in');
+    });
+  } catch { cloud("Phone sign-up didn't load. Refresh to try again. You can still type names here."); }
+}
+function newDay() {   // for a page left open overnight
+  if (st.day === today() || st.cur) return false;
+  st = {...blank(), mute: st.mute}; if (sdk) newCode(); save(); return true;
+}
+setInterval(() => { if (!newDay() && ready) push(); }, 30 * MIN);   // also keeps today's code alive while this page is open
+
+addEventListener('storage', e => { if (e.key === KEY) { load(); draw(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !newDay()) draw(); });
+
 }
 </script>
 </body>

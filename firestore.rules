@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // CHANGE THIS in the Firebase console, not in the public repository.
+    function isTeacher() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'YOUR-EMAIL@gmail.com';
+    }
+
+    // The code in today's QR code must match, and must not have expired.
+    function codeIsGood(code) {
+      let s = get(/databases/$(database)/documents/teacher/session).data;
+      return code == s.code && request.time < s.until;
+    }
+
+    // The full list with names, and today's code: teacher only.
+    match /teacher/{id} {
+      allow read, write: if isTeacher();
+    }
+
+    // Order of the line, with no names. Phones read this to show a place in line.
+    match /live/{id} {
+      allow get: if true;
+      allow write: if isTeacher();
+    }
+
+    // Students can add a short name. They cannot read, change or delete one.
+    match /signups/{id} {
+      allow read, delete: if isTeacher();
+      allow create: if request.resource.data.keys().hasOnly(['name', 'code', 'at'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 24
+        && request.resource.data.code is string
+        && request.resource.data.at == request.time
+        && codeIsGood(request.resource.data.code);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+# Never commit private keys
+*service-account*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+*.pem
+.env*
