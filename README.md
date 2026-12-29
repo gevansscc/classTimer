@@ -30,6 +30,12 @@ Each class has its own list, timer, QR code and link, so several can run at once
 
 Add or remove classes in `config.js`. Each class can have its own usual session length there.
 
+## Change the title
+
+- **For one session:** add `&title=` to the address, with `+` for spaces: `?class=grd401&title=Logo+review`
+- **For one class, every time:** add `title: "Logo review"` to its line in `config.js`.
+- **For every class:** change `defaultTitle` in `config.js`.
+
 ## Set the session length
 
 Add `?time=` and a number of minutes (1 to 60) to the address. Every session stops 2 minutes after the time you set.

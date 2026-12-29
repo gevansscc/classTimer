@@ -98,7 +98,7 @@ h2{font-size:18px;font-weight:700}
   <p class="sr" id="say" aria-live="assertive"></p>
 </main>
 <section id="side" aria-label="Sign-up list">
-  <div><p id="className"></p><h1>Storyboard and sketch review</h1></div>
+  <div><p id="className"></p><h1 id="title">Storyboard and sketch review</h1></div>
   <div id="join" hidden>
     <button id="qr" type="button" aria-label="Show the QR code full screen"></button>
     <div><p><strong>Scan to join.</strong> First name or nickname only.</p><p class="url"></p><p>Code <span class="code"></span></p></div>
@@ -121,7 +121,7 @@ h2{font-size:18px;font-weight:700}
   <button id="shut" type="button">Back to the timer</button>
 </dialog>
 <script type="module">
-import {firebaseConfig, classes} from './config.js';
+import {firebaseConfig, classes, defaultTitle} from './config.js';
 const CLS = (new URLSearchParams(location.search).get('class') || '').toLowerCase(), ROOM = Object.hasOwn(classes, CLS) ? classes[CLS] : null;
 if (!ROOM) {   // no class in the address: choose one
   document.body.className = 'pick'; document.getElementById('pick').hidden = false;
@@ -132,6 +132,9 @@ if (!ROOM) {   // no class in the address: choose one
   }));
 } else {
 document.getElementById('className').textContent = ROOM.name;
+// Title: ?title= in the address, then the class's "title" in config.js, then the usual one
+const TITLE = (new URLSearchParams(location.search).get('title') || '').trim().slice(0, 80) || ROOM.title || defaultTitle;
+document.getElementById('title').textContent = TITLE;
 // ---- Timing (minutes). Set the session length in the address: ?time=10 ----
 const DEFAULT = ROOM.time >= 1 && ROOM.time <= 60 ? Math.round(ROOM.time) : 5;  // from config.js
 const EXTRA   = 2;  // every session stops this long after its set time

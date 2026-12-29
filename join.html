@@ -65,7 +65,7 @@ function show() {
   if (!me) return;
   let head = `Thanks, ${me.name}`, big = '', more = "Your name was sent. Your place appears here once it's on the class screen.", again = false;
   const at = live ? live.order.indexOf(me.id) : -1;
-  if (live && live.cur === me.id) { head = `${me.name}, you're up`; more = 'Bring your storyboards or sketches.'; document.body.className = 'up'; }
+  if (live && live.cur === me.id) { head = `${me.name}, you're up`; more = 'Bring your work.'; document.body.className = 'up'; }
   else if (live && live.done.includes(me.id)) { head = `All done, ${me.name}`; more = 'Your review is finished for today.'; again = true; }
   else if (at >= 0) {
     const ahead = at + (live.cur ? 1 : 0);
