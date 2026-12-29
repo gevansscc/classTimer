@@ -2,17 +2,33 @@
 
 A one-page sign-up list and timer for in-class storyboard and sketch reviews.
 
-- Students scan the QR code and add a first name or nickname from their phone or computer. They don't need an account.
-- Their phone shows their place in line, and tells them when they're up.
-- Press **Start** when a student sits down and **Done** when they finish.
+- Students scan the QR code on the class screen and add a first name or nickname. They don't need an account.
+- Their phone shows their place in line, and tells them when they're up. It never shows a result.
+- Press **Start** when a student sits down, then **Approved** or **Reviewed** when they finish. That saves the sign-off.
 - The clock turns yellow at the session time and red 2 minutes later. The default is 5 minutes, then red at 7.
-- Press **Clear everyone** twice at the end of class. This deletes the names and makes a new code.
+- Press **Clear everyone** twice at the end of class. This empties the line and makes a new code. Anyone still waiting is recorded as "Not seen".
+
+## The three views
+
+| View | Address ending | Who sees it |
+|---|---|---|
+| Yours: timer, versions, sign-off | `?class=grd401` | Only you, on your laptop or tablet |
+| Class screen: QR code, who's up, who's next | `?class=grd401&view=screen` | Everyone, on the projector |
+| Sign-off record: time stamps, versions, download | `?class=grd401&view=record` | Only you |
+
+Your page has links to the other two. The class screen has no clock, so no one sees a student run over time. Add `&clock=1` to show it.
+
+## Versions and the record
+
+The first review under a name is v1, the next is v2, and so on. Names must match, so ask students to use the same one each time. Use **+** and **-** to correct a version before you finish, or fix it later in the record.
+
+Each entry holds the name, version, status, sign-up time, start, finish and length. The record stays in your Firebase project until you delete it. Download it as a CSV, then delete it when you no longer need it. Never add a downloaded record to this repository.
 
 Phone sign-up needs a free Firebase project: see [SETUP.md](SETUP.md). Until then, names can be typed on the timer page and stay in that browser.
 
 | File | Use |
 |---|---|
-| `index.html` | Timer, list and QR code, for the class screen |
+| `index.html` | Your timer, the class screen and the record |
 | `join.html` | Sign-up page students open |
 | `config.js` | Your class list and Firebase web settings (public) |
 | `firestore.rules` | Access rules to paste into Firebase |

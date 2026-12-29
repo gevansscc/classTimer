@@ -36,8 +36,8 @@ Allow about 15 minutes, on a computer. Firebase sometimes renames its menus, so 
 
 ## 6. Check it before class
 
-1. Open the timer page, pick a class and choose **Sign in**. The QR code should appear.
-2. Scan it with your phone, not signed in, and add a name. It should appear on the timer page.
+1. Open the timer page, pick a class and choose **Sign in**. Then choose **Open class screen**. The QR code should appear there.
+2. Scan it with your phone, not signed in, and add a name. It should appear on both pages. Start it, choose **Approved**, and check it in **Open sign-off record**.
 3. Open a second class in another tab. Its list should be empty, with a different code.
 4. Choose **Clear everyone** twice, then try the old QR link again. It should be refused.
 

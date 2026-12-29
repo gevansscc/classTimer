@@ -70,6 +70,18 @@ form button{background:var(--ink);color:#fff;border-color:var(--ink);font-size:1
 #pick{min-height:100%;background:var(--blue);padding:clamp(28px,7vw,96px)}#pick h1{font-size:clamp(34px,5vw,72px)}
 #noClass{font-weight:600;margin:12px 0}#classes{list-style:none;max-width:560px;border-top:2px solid var(--ink)}
 #classes a{display:block;padding:14px 0;border-bottom:2px solid var(--ink);color:inherit;text-decoration:none;font-size:28px;font-weight:700}#classes a:hover{padding-left:12px}#classes a:focus-visible{outline:3px solid #0a5bd3;outline-offset:3px}
+/* views: yours (default), class screen, record */
+body:not(.v-screen) #join,.v-screen .row,.v-screen form,.v-screen #msg,.v-screen #doneBox,.v-screen #views,.v-screen #mute,.v-screen #clear,.v-screen #foot a,.v-screen #where,.v-screen #list li>span:last-child{display:none!important}
+.v-screen:not(.clock) #clock,.v-screen:not(.clock) #bar{display:none}
+.v-screen #who{font-size:clamp(48px,9vw,150px);margin:auto 0}.v-screen #state{font-size:clamp(24px,2.6vw,42px)}
+.v-screen #join{flex-direction:column;align-items:flex-start;gap:10px}.v-screen #qr{width:min(34vh,100%)}.v-screen #join p{font-size:18px}
+.v-record{display:block}.v-record #stage,.v-record #side{display:none}
+#ver{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:700}#ver button{width:46px;padding:0;font-size:22px}#ver span{min-width:3ch;text-align:center}
+#views{display:flex;flex-wrap:wrap;gap:6px 20px}#views a,#rec a{color:inherit;font-weight:650;padding:8px 0}
+.tag{font-weight:650;color:var(--ink)}
+#rec{max-width:1200px;margin:0 auto;padding:clamp(20px,3vw,48px);display:flex;flex-direction:column;gap:20px}
+#recWrap{overflow-x:auto}#rec table{border-collapse:collapse;width:100%;font-size:16px}#rec th,#rec td{text-align:left;padding:8px 14px 8px 0;border-bottom:1px solid var(--line);white-space:nowrap}#rec th{border-bottom:2px solid var(--ink)}
+#rec td input,#rec td select{font:inherit;min-height:40px;padding:4px 8px;border:1px solid #8a9094;border-radius:4px;background:#fff}#rec td input[type=number]{width:70px}#rec td input[type=text]{width:150px}
 h2{font-size:18px;font-weight:700}
 #done{list-style:none;color:var(--soft);font-size:16px}
 #done li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line)}
@@ -90,8 +102,10 @@ h2{font-size:18px;font-weight:700}
   <p id="who">Add a name to begin</p>
   <div id="clock" role="timer" aria-label="Time with this student">0:00</div>
   <div id="bar" aria-hidden="true"><div id="fill"></div><i id="mark"></i><span class="lab" id="m5"></span><span class="lab" id="m7"></span></div>
+  <div id="ver" hidden><button id="vDown" type="button" aria-label="Lower version">−</button><span id="vNow" aria-live="polite"></span><button id="vUp" type="button" aria-label="Higher version">+</button></div>
   <div class="row">
     <button class="main" id="go" type="button">Start</button>
+    <button id="rev" type="button">Reviewed</button>
     <button id="pause" type="button">Pause</button>
     <button id="later" type="button">Not ready, move to end</button>
   </div>
@@ -104,16 +118,25 @@ h2{font-size:18px;font-weight:700}
     <div><p><strong>Scan to join.</strong> First name or nickname only.</p><p class="url"></p><p>Code <span class="code"></span></p></div>
   </div>
   <div id="cloud" hidden><span id="cloudMsg"></span><button id="sign" type="button">Sign in</button></div>
+  <div id="views"><a id="toScreen" target="_blank">Open class screen</a><a id="toRecord" target="_blank">Open sign-off record</a></div>
   <form id="add" autocomplete="off">
-    <label class="sr" for="name">Your name</label>
-    <input id="name" maxlength="24" placeholder="Type your name" autocapitalize="words" spellcheck="false">
-    <button type="submit">Add me</button>
+    <label class="sr" for="name">Add a name</label>
+    <input id="name" maxlength="24" placeholder="Add a name" autocapitalize="words" spellcheck="false">
+    <button type="submit">Add</button>
   </form>
   <p id="msg" role="status"></p>
   <p id="sum"></p>
-  <div><ol id="list"></ol><p id="empty">No one is waiting. Type your name above to join the list.</p></div>
+  <div><ol id="list"></ol><p id="empty">No one is waiting yet.</p></div>
   <div id="doneBox" hidden><h2>Reviewed today</h2><ul id="done"></ul></div>
   <div id="foot"><button id="mute" type="button"></button><button id="clear" type="button">Clear everyone</button><a href="./">Change class</a><span id="where">Names stay on this computer and clear the next day.</span><button id="out" type="button" hidden>Sign out</button></div>
+</section>
+<section id="rec" hidden>
+  <div><p id="recClass"></p><h1>Sign-off record</h1></div>
+  <div id="cloud2"></div>
+  <p id="recSum"></p>
+  <div class="row"><button class="main" id="csv" type="button">Download as a spreadsheet (CSV)</button><button id="wipe" type="button">Delete this record</button></div>
+  <div id="recWrap"><table><thead><tr><th>Name</th><th>Version</th><th>Status</th><th>Signed up</th><th>Started</th><th>Finished</th><th>Length</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+  <a id="toMine">Back to the timer</a>
 </section>
 <dialog id="show" aria-label="Join the review line">
   <h1 id="showTitle">Join the review line</h1><div id="bigQr"></div>
@@ -135,6 +158,13 @@ document.getElementById('className').textContent = ROOM.name;
 // Title: ?title= in the address, then the class's "title" in config.js, then the usual one
 const TITLE = (new URLSearchParams(location.search).get('title') || '').trim().slice(0, 80) || ROOM.title || defaultTitle;
 document.getElementById('title').textContent = TITLE;
+// Views: yours (no view), ?view=screen for the projector, ?view=record for sign-offs
+const P = new URLSearchParams(location.search), VIEW = ['screen', 'record'].includes(P.get('view')) ? P.get('view') : '';
+const SCREEN = VIEW === 'screen', MINE = !VIEW, CLOCK = !SCREEN || P.get('clock') === '1';
+if (VIEW) document.body.classList.add('v-' + VIEW); if (SCREEN && CLOCK) document.body.classList.add('clock');
+const link = v => { const u = new URLSearchParams(P); v ? u.set('view', v) : u.delete('view'); return '?' + u; };
+document.getElementById('toScreen').href = link('screen'); document.getElementById('toRecord').href = link('record'); document.getElementById('toMine').href = link('');
+if (VIEW === 'record') { document.getElementById('rec').hidden = false; document.getElementById('recClass').textContent = ROOM.name; document.getElementById('cloud2').append(document.getElementById('cloud')); }
 // ---- Timing (minutes). Set the session length in the address: ?time=10 ----
 const DEFAULT = ROOM.time >= 1 && ROOM.time <= 60 ? Math.round(ROOM.time) : 5;  // from config.js
 const EXTRA   = 2;  // every session stops this long after its set time
@@ -145,19 +175,74 @@ const LIMIT  = TARGET + EXTRA;                                            // tur
 const $ = id => document.getElementById(id), KEY = 'review-queue-v2-' + CLS, MIN = 60000;
 const today = () => new Date().toLocaleDateString('en-CA');
 const blank = () => ({day: today(), q: [], cur: null, done: [], mute: false});
-let st = blank(), undo = null, phase = '', armed = 0, audio = null, lock = null;
+let st = blank(), undo = null, undoLog = [], phase = '', armed = 0, audio = null, lock = null;
 
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.q)) st = s.day === today() ? s : {...blank(), mute: !!s.mute}; } catch {}
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.q)) { if (s.day === today()) st = s; else { st = {...blank(), mute: !!s.mute}; if (!firebaseConfig && MINE) unseen(s); } } } catch {}
 }
-const store = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+
+// ---- Sign-off record. Only you can open it. The class screen and phones never load it. ----
+// Entry: {name, v, status, joined, started, ended, ms}; status is approved, reviewed or unseen.
+const LOGKEY = 'review-log-v1-' + CLS, STATUS = {approved: 'Approved', reviewed: 'Reviewed', unseen: 'Not seen'};
+let remoteLog = {}, waiting = {};   // waiting: entries not sent to Firebase yet (all of them when it isn't set up)
+const loadLog = () => { try { waiting = JSON.parse(localStorage.getItem(LOGKEY)) || {}; } catch {} };
+const keepLog = () => { try { Object.keys(waiting).length ? localStorage.setItem(LOGKEY, JSON.stringify(waiting)) : localStorage.removeItem(LOGKEY); } catch {} };
+const log = () => Object.fromEntries(Object.entries({...remoteLog, ...waiting}).filter(([, e]) => e));
+function sendLog() {
+  if (!ready || !Object.keys(waiting).length) return;
+  const sent = waiting, e = {}; waiting = {};
+  for (const [k, x] of Object.entries(sent)) { e[k] = x ? JSON.stringify(x) : sdk.deleteField(); if (x) remoteLog[k] = x; else delete remoteLog[k]; }
+  sdk.setDoc(at('teacher', 'log'), {e}, {merge: true}).then(keepLog, () => { waiting = {...sent, ...waiting}; keepLog(); cloud("A sign-off didn't save online. It's kept on this computer. Refresh to try again."); });
+}
+function put(k, entry) { waiting[k] = entry; keepLog(); sendLog(); if (VIEW === 'record') drawLog(); }
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const nextV = name => 1 + Math.max(0, ...Object.values(log()).filter(e => e.status !== 'unseen' && same(e.name, name)).map(e => e.v));
+function unseen(s) {   // people still waiting when a class ends
+  const have = log(), ids = [];
+  for (const x of [...(s.cur ? [s.cur] : []), ...s.q]) if (!have[x.id]) { put(x.id, {name: x.name, v: 0, status: 'unseen', joined: x.at || 0, started: 0, ended: 0, ms: 0}); ids.push(x.id); }
+  return ids;
+}
+const when = ms => { if (!ms) return ''; const d = new Date(ms); return d.toLocaleDateString('en-CA') + ' ' + d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}); };
+const ordered = () => Object.entries(log()).sort((a, b) => (b[1].ended || b[1].joined) - (a[1].ended || a[1].joined));
+function drawLog() {
+  if ($('rows').contains(document.activeElement) && document.activeElement.type === 'text') return;
+  const all = ordered(), n = k => all.filter(([, e]) => e.status === k).length;
+  $('recSum').textContent = all.length ? `${n('approved')} approved, ${n('reviewed')} reviewed, ${n('unseen')} not seen` : 'No sign-offs yet. They appear here when you finish a review.';
+  $('csv').hidden = $('wipe').hidden = $('recWrap').hidden = !all.length;
+  $('rows').replaceChildren(...all.map(([k, e]) => {
+    const tr = document.createElement('tr'), cell = x => { const td = document.createElement('td'); td.append(x); tr.append(td); };
+    const nm = Object.assign(document.createElement('input'), {type: 'text', value: e.name, maxLength: 40}); nm.setAttribute('aria-label', 'Name');
+    nm.onchange = () => { const v = nm.value.trim(); nm.blur(); if (v) put(k, {...e, name: v}); else drawLog(); };
+    const v = Object.assign(document.createElement('input'), {type: 'number', min: 0, max: 99, value: e.v}); v.setAttribute('aria-label', `Version for ${e.name}`);
+    v.onchange = () => put(k, {...e, v: Math.min(99, Math.max(0, Math.round(+v.value) || 0))});
+    const s = document.createElement('select'); s.setAttribute('aria-label', `Status for ${e.name}`); for (const [a, b] of Object.entries(STATUS)) s.add(new Option(b, a, false, a === e.status));
+    s.onchange = () => put(k, {...e, status: s.value, v: s.value !== 'unseen' && !e.v ? nextV(e.name) : e.v});
+    const x = Object.assign(document.createElement('button'), {type: 'button', className: 'ic', textContent: '\u2715', title: 'Delete'}); x.setAttribute('aria-label', `Delete ${e.name}`);
+    x.onclick = () => { if (x.dataset.sure) return put(k, null); x.dataset.sure = 1; x.textContent = 'Sure?'; x.style.width = 'auto'; };
+    [nm, v, s, when(e.joined), when(e.started), when(e.ended), e.ms ? mmss(e.ms) : '', x].forEach(cell); return tr;
+  }));
+}
+$('csv').onclick = () => {
+  const q = x => { x = String(x); if (/^[=+\-@\t]/.test(x)) x = "'" + x; return '"' + x.replace(/"/g, '""') + '"'; };
+  const rows = [['Class', 'Name', 'Version', 'Status', 'Signed up', 'Started', 'Finished', 'Length (min:sec)'], ...ordered().reverse().map(([, e]) => [ROOM.name, e.name, e.v ? 'v' + e.v : '', STATUS[e.status], when(e.joined), when(e.started), when(e.ended), e.ms ? mmss(e.ms) : ''])];
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], {type: 'text/csv'}));
+  a.download = `${ROOM.name.replace(/[^\w]+/g, '-')}-sign-offs-${today()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+let sure = 0;
+$('wipe').onclick = () => {
+  if (!sure) { sure = setTimeout(() => { sure = 0; $('wipe').textContent = 'Delete this record'; }, 5000); $('wipe').textContent = "Press again to delete. This can't be undone."; return; }
+  clearTimeout(sure); sure = 0; $('wipe').textContent = 'Delete this record';
+  Object.keys(log()).forEach(k => waiting[k] = null); if (!firebaseConfig) waiting = {}; keepLog(); sendLog(); drawLog();
+};
+
+const store = () => { if (!VIEW) try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 function save() { store(); push(); draw(); }
 const mmss = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const spent = () => !st.cur ? 0 : st.cur.acc + (st.cur.since ? Math.max(0, Date.now() - st.cur.since) : 0);
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 function beep(times) {
-  if (st.mute) return;
+  if (st.mute || !MINE) return;
   try {
     audio ??= new AudioContext(); audio.resume();
     for (let i = 0; i < times; i++) {
@@ -171,9 +256,9 @@ function beep(times) {
 async function awake(on) {   // keeps the classroom screen from sleeping during a review
   try { if (on && !lock) { lock = await navigator.wakeLock.request('screen'); lock.onrelease = () => lock = null; } else if (!on && lock) await lock.release(); } catch {}
 }
-function tell(text, back) {
-  undo = back || null; $('msg').textContent = text;
-  if (back) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Undo'; b.onclick = () => { st = undo; undo = null; phase = ''; tell('Undone.'); save(); }; $('msg').append(b); }
+function tell(text, back, ids) {
+  undo = back || null; undoLog = ids || []; $('msg').textContent = text;
+  if (back) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Undo'; b.onclick = () => { st = undo; undoLog.forEach(k => put(k, null)); phase = ''; tell('Undone.'); save(); }; $('msg').append(b); }
 }
 const copy = () => JSON.parse(JSON.stringify(st));
 
@@ -181,7 +266,7 @@ function tick() {
   const ms = spent(), on = !!st.cur, p = !on ? 'idle' : ms >= LIMIT * MIN ? 'over' : ms >= TARGET * MIN ? 'wrap' : 'ok';
   $('clock').textContent = mmss(ms);
   $('fill').style.width = Math.min(100, ms / (LIMIT * MIN) * 100) + '%';
-  $('stage').className = p === 'wrap' || p === 'over' ? p : '';
+  $('stage').className = CLOCK && (p === 'wrap' || p === 'over') ? p : '';
   const paused = on && !st.cur.since;
   $('state').textContent = !on ? (st.q.length ? 'Up next' : 'Ready when you are')
     : p === 'over' ? `Time is up, ${mmss(ms - LIMIT * MIN)} over` : paused ? 'Paused' : p === 'wrap' ? `Wrap up, ${mmss(LIMIT * MIN - ms + 999)} left` : 'In review';
@@ -190,13 +275,15 @@ function tick() {
     if (was === 'ok' && p === 'wrap') { beep(1); $('say').textContent = `${TARGET} minute${TARGET > 1 ? 's' : ''}. Wrap up.`; }
     if ((was === 'wrap' || was === 'ok') && p === 'over') { beep(3); $('say').textContent = 'Time is up.'; }
   }
-  document.title = on ? `${mmss(ms)} ${st.cur.name}` : `${ROOM.name} reviews`;
+  if (!CLOCK) { $('state').textContent = on ? 'In review now' : st.q.length ? 'Up next' : ''; document.title = `${ROOM.name} class screen`; }
+  else if (VIEW === 'record') document.title = `${ROOM.name} sign-off record`;
+  else document.title = on ? `${mmss(ms)} ${st.cur.name}` : `${ROOM.name} reviews`;
 }
 
 function draw() {
   const on = !!st.cur, next = st.q[0];
-  $('who').textContent = on ? st.cur.name : next ? next.name : 'Add a name to begin';
-  $('go').textContent = on ? 'Done' : 'Start'; $('go').disabled = !on && !next; $('go').style.opacity = $('go').disabled ? .35 : 1;
+  $('who').textContent = on ? st.cur.name : next ? next.name : SCREEN ? 'Join the line' : 'Add a name to begin';
+  $('go').textContent = on ? 'Approved' : 'Start'; $('rev').hidden = $('ver').hidden = !on || !MINE; $('vNow').textContent = on ? 'v' + (st.cur.v || 1) : ''; $('go').disabled = !on && !next; $('go').style.opacity = $('go').disabled ? .35 : 1;
   $('pause').hidden = !on; $('pause').textContent = on && st.cur.since ? 'Pause' : 'Resume';
   $('later').hidden = on || st.q.length < 2;
   $('list').replaceChildren(...st.q.map((s, i) => {
@@ -214,7 +301,7 @@ function draw() {
   $('empty').hidden = k > 0; $('list').hidden = !k;
   $('sum').textContent = k ? `${k} waiting: about ${k * TARGET} min, ${k * LIMIT} at most` : ''; $('sum').hidden = !k;
   $('doneBox').hidden = !st.done.length;
-  $('done').replaceChildren(...st.done.map(d => { const li = document.createElement('li'), n = document.createElement('span'), t = document.createElement('span'); n.textContent = d.name; t.textContent = mmss(d.ms); if (d.late) t.className = 'late'; li.append(n, t); return li; }));
+  $('done').replaceChildren(...st.done.map(d => { const li = document.createElement('li'), n = document.createElement('span'), t = document.createElement('span'); const e = log()[d.id]; n.textContent = d.name; if (e) { const g = document.createElement('span'); g.className = 'tag'; g.textContent = `  v${e.v} ${STATUS[e.status]}`; n.append(g); } t.textContent = mmss(d.ms); if (d.late) t.className = 'late'; li.append(n, t); return li; }));
   $('mute').textContent = st.mute ? 'Turn sound on' : 'Turn sound off';
   $('clear').hidden = !k && !on && !st.done.length;
   awake(on && !!st.cur.since); tick();
@@ -225,13 +312,21 @@ $('add').onsubmit = e => {
   const name = $('name').value.trim().replace(/\s+/g, ' ');
   if (!name) return $('name').focus();
   const same = s => s && s.name.toLowerCase() === name.toLowerCase();
-  if (st.q.some(same) || same(st.cur)) { tell(`${name} is already on the list. If that's someone else, use a nickname.`); return $('name').select(); }
-  st.q.push({id: id(), name}); $('name').value = ''; tell(`${name}, you're number ${st.q.length}.`); save(); $('name').focus();
+  if (st.q.some(same) || same(st.cur)) { tell(`${name} is already on the list. If it's someone else, add a nickname.`); return $('name').select(); }
+  st.q.push({id: id(), name, at: Date.now()}); $('name').value = ''; tell(`${name} is number ${st.q.length}.`); save(); $('name').focus();
 };
+function finish(status) {
+  if (!st.cur) return;
+  const c = copy(), s = st.cur, d = {name: s.name, ms: spent(), late: spent() >= LIMIT * MIN + 1000, id: s.id}, v = s.v || 1;
+  put(s.id, {name: s.name, v, status, joined: s.at || 0, started: s.started || 0, ended: Date.now(), ms: d.ms});
+  st.done.push(d); st.cur = null; tell(`${s.name}: v${v} ${STATUS[status].toLowerCase()}, ${mmss(d.ms)}.`, c, [s.id]); save();
+}
+$('rev').onclick = () => finish('reviewed');
+$('vUp').onclick = () => { st.cur.v = Math.min(99, (st.cur.v || 1) + 1); save(); };
+$('vDown').onclick = () => { st.cur.v = Math.max(1, (st.cur.v || 1) - 1); save(); };
 $('go').onclick = () => {
-  const c = copy();
-  if (st.cur) { const d = {name: st.cur.name, ms: spent(), late: spent() >= LIMIT * MIN + 1000}; st.done.push({...d, id: st.cur.id}); st.cur = null; tell(`${d.name} done in ${mmss(d.ms)}.`, c); }
-  else if (st.q.length) { const s = st.q.shift(); st.cur = {...s, acc: 0, since: Date.now()}; phase = 'ok'; tell(''); try { audio ??= new AudioContext(); audio.resume(); } catch {} }
+  if (st.cur) return finish('approved');
+  if (st.q.length) { const s = st.q.shift(); st.cur = {...s, v: nextV(s.name), started: Date.now(), acc: 0, since: Date.now()}; phase = 'ok'; tell(''); try { audio ??= new AudioContext(); audio.resume(); } catch {} }
   save();
 };
 $('pause').onclick = () => { if (!st.cur) return; if (st.cur.since) { st.cur.acc = spent(); st.cur.since = 0; } else st.cur.since = Date.now(); save(); };
@@ -240,12 +335,12 @@ $('mute').onclick = () => { st.mute = !st.mute; save(); if (!st.mute) beep(1); }
 $('clear').onclick = () => {
   if (!armed) { armed = setTimeout(() => { armed = 0; $('clear').textContent = 'Clear everyone'; }, 4000); $('clear').textContent = 'Press again to clear'; return; }
   clearTimeout(armed); armed = 0; $('clear').textContent = 'Clear everyone';
-  const c = copy(); st = {...blank(), mute: st.mute}; phase = ''; newCode(); tell('List cleared.', c); save();
+  const c = copy(), ids = unseen(st); st = {...blank(), mute: st.mute}; phase = ''; newCode(); tell(ids.length ? `List cleared. ${ids.length} marked not seen in your record.` : 'List cleared.', c, ids); save();
 };
 
 $('mark').style.left = $('m5').style.left = TARGET / LIMIT * 100 + '%';
 $('bar').className = TARGET > 7 ? 'long' : ''; $('m5').innerHTML = `${TARGET} min<span>, wrap up</span>`; $('m7').innerHTML = `${LIMIT} min<span>, stop</span>`;
-load(); draw(); setInterval(tick, 250); setInterval(draw, 30000); if (innerWidth > 820) $('name').focus();
+if (!SCREEN) loadLog(); load(); draw(); if (VIEW === 'record') drawLog(); setInterval(tick, 250); setInterval(draw, 30000); if (innerWidth > 820) $('name').focus();
 
 // ---- Phone sign-up (Firebase). Skipped while config.js has no settings. ----
 // Each class has its own set, under classes/<class>/.
@@ -258,7 +353,7 @@ const at = (...p) => sdk.doc(db, 'classes', CLS, ...p);
 function newCode() { code = Array.from(crypto.getRandomValues(new Uint32Array(5)), n => LETTERS[n % LETTERS.length]).join(''); }
 const cloud = (text, button) => { $('cloud').hidden = !text; $('cloudMsg').textContent = text; $('sign').hidden = !button; $('sign').textContent = button || ''; };
 function push() {
-  if (!ready) return;
+  if (!ready || !MINE) return;
   const b = sdk.writeBatch(db), {mute, ...board} = st;
   b.set(at('teacher', 'board'), {json: JSON.stringify(board)});
   b.set(at('teacher', 'session'), {code, until: sdk.Timestamp.fromMillis(Date.now() + HOURS * 60 * MIN)});
@@ -289,25 +384,31 @@ function take(list) {   // names sent from phones, oldest first
     const base = String(s.name).trim().replace(/\s+/g, ' ').slice(0, 24); if (!base) continue;
     const used = new Set([...st.q, ...(st.cur ? [st.cur] : [])].map(x => x.name.toLowerCase()));
     let name = base; for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} (${n})`;
-    st.q.push({id: s.id, name}); if (undo) undo.q.push({id: s.id, name});   // so Undo can't drop a new name
+    const x = {id: s.id, name, at: s.at.toMillis()}; st.q.push(x); if (undo) undo.q.push({...x});   // so Undo can't drop a new name
   }
   if (taken.length) save();
 }
 const seen = new Set(); let stops = [];
 function connect() {
-  let board, session, bGot = false, sGot = false; const early = {list: null};
+  let board, session, bGot = false, sGot = false, lGot = SCREEN; const early = {list: null};
   const denied = x => { ready = false; cloud(x.code === 'permission-denied' ? "This account can't open the list. Check the email in your Firestore rules, or sign in with another account." : "Phone sign-up isn't connected. Refresh to try again.", 'Switch account'); };
   const begin = () => {
-    if (ready || !bGot || !sGot) return;
+    if (ready || !bGot || !sGot || !lGot) return;
     let b = null; try { b = JSON.parse(board); } catch {}
     const now = st.day === today() && b && b.day === today();
     if (now) st = {...b, mute: st.mute}; else if (st.day !== today()) st = {...blank(), mute: st.mute};
-    if (now && session && session.code) code = session.code; else newCode();
-    ready = true; phase = ''; $('out').hidden = false;
-    $('where').textContent = 'Names are stored in your Firebase project until you clear them.';
-    cloud(''); save(); if (early.list) take(early.list);
+    if (now && session && session.code) code = session.code; else if (MINE) newCode();
+    ready = true; sendLog(); if (MINE && b && b.day !== today()) unseen(b);
+    phase = ''; $('out').hidden = false;
+    $('where').textContent = 'Clearing the list keeps your sign-off record until you delete it.';
+    cloud(''); if (MINE) save(); else { draw(); poster(); if (VIEW === 'record') drawLog(); } if (early.list) take(early.list);
   };
   stops = [
+    ...(SCREEN ? [] : [sdk.onSnapshot(at('teacher', 'log'), s => {
+      if (s.metadata.fromCache && !ready) return;
+      const e = (s.data() || {}).e || {}; remoteLog = {}; for (const [k, x] of Object.entries(e)) try { remoteLog[k] = JSON.parse(x); } catch {}
+      lGot = true; if (!ready) return begin(); VIEW === 'record' ? drawLog() : draw();
+    }, denied)]),
     sdk.onSnapshot(at('teacher', 'board'), s => {
       if (s.metadata.fromCache && !ready) return;
       board = s.exists() ? s.data().json : null; bGot = true;
@@ -322,10 +423,10 @@ function connect() {
       if (!ready) return begin();
       if (!s.metadata.hasPendingWrites && session && session.code) { code = session.code; poster(); }
     }, denied),
-    sdk.onSnapshot(sdk.collection(db, 'classes', CLS, 'signups'), s => {
+    ...(!MINE ? [] : [sdk.onSnapshot(sdk.collection(db, 'classes', CLS, 'signups'), s => {
       const list = s.docs.map(d => ({id: d.id, ...d.data({serverTimestamps: 'estimate'})})).sort((a, b) => a.at.toMillis() - b.at.toMillis());
       early.list = list; if (ready && list.length) take(list);
-    }, denied)
+    }, denied)])
   ];
 }
 if (firebaseConfig) {
@@ -338,7 +439,7 @@ if (firebaseConfig) {
         : x.code === 'auth/unauthorized-domain' ? `Add ${location.hostname} to Authorized domains in Firebase Authentication.` : 'Sign-in did not finish. Try again.', 'Sign in'));
     $('out').onclick = () => sdk.signOut(auth);
     sdk.onAuthStateChanged(auth, u => {
-      stops.forEach(f => f()); stops = []; ready = false; $('join').hidden = $('out').hidden = true; shown = '';
+      stops.forEach(f => f()); stops = []; ready = false; remoteLog = {}; if (VIEW === 'record') drawLog(); $('join').hidden = $('out').hidden = true; shown = '';
       $('where').textContent = 'Names stay on this computer and clear the next day.';
       if (u) { cloud('Connecting to phone sign-up'); connect(); } else cloud('Sign in to open phone sign-up.', 'Sign in');
     });
@@ -346,11 +447,13 @@ if (firebaseConfig) {
 }
 function newDay() {   // for a page left open overnight
   if (st.day === today() || st.cur) return false;
+  if (!MINE) { st = blank(); draw(); return true; }
+  unseen(st);
   st = {...blank(), mute: st.mute}; if (sdk) newCode(); save(); return true;
 }
 setInterval(() => { if (!newDay() && ready) push(); }, 30 * MIN);   // also keeps today's code alive while this page is open
 
-addEventListener('storage', e => { if (e.key === KEY) { load(); draw(); } });
+addEventListener('storage', e => { if (e.key === KEY && !ready) { load(); draw(); } if (e.key === LOGKEY && !ready) { loadLog(); VIEW === 'record' ? drawLog() : draw(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !newDay()) draw(); });
 
 }
