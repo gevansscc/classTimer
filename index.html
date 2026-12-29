@@ -253,7 +253,7 @@ function poster() {
   document.querySelectorAll('.code').forEach(e => e.textContent = code);
   u.searchParams.set('c', code);
   const q = sdk.qrcode(0, 'M'); q.addData(u.href); q.make();
-  $('qr').innerHTML = $('bigQr').innerHTML = q.createSvgTag({scalable: true, margin: 16});
+  $('qr').innerHTML = $('bigQr').innerHTML = q.createSvgTag({scalable: true, margin: 8});
   $('join').hidden = false;
 }
 $('qr').onclick = () => $('show').showModal();
