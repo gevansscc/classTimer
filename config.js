@@ -3,7 +3,7 @@
 // lowercase letters, numbers and dashes only. "time" is the session length in minutes.
 // Two sections of one course need a line each, such as "grd401-a" and "grd401-b".
 // To give one class its own title, add it to that class's line: title: "Logo review"
-export const defaultTitle = "Storyboard and sketch review";
+export const defaultTitle = "Class Review";
 export const classes = {
   "grd401": {name: "GRD 401", time: 5},
   "grd423": {name: "GRD 423", time: 5},
