@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap">
 <style>
 /* Non-photo blue (the pencil animators sketch with), then marker yellow, then red. */
-:root{color-scheme:light;--ink:#141414;--soft:#5a5f63;--line:#d9dcde;--blue:#9fdcf2;--yellow:#ffc629;--red:#c8102e}
+:root{color-scheme:light;--ink:#141414;--soft:#5a5f63;--line:#d9dcde;--blue:#9fdcf2;--yellow:#ffc629;--red:#c8102e;--green:#4fd17f}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:#fff;color:var(--ink);font:17px/1.45 Archivo,Helvetica,Arial,sans-serif;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
@@ -22,6 +22,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #0a5bd3;outline-offse
 
 /* clock */
 #stage{background:var(--blue);padding:clamp(20px,3vw,48px);display:flex;flex-direction:column;gap:clamp(12px,2vh,28px);min-height:100%;transition:background .4s}
+#stage.call{background:var(--green)}
 #stage.wrap{background:var(--yellow)}
 #stage.over{background:var(--red);color:#fff}
 #stage.over button:focus-visible{outline-color:#fff}
@@ -104,7 +105,7 @@ h2{font-size:18px;font-weight:700}
   <div id="bar" aria-hidden="true"><div id="fill"></div><i id="mark"></i><span class="lab" id="m5"></span><span class="lab" id="m7"></span></div>
   <div id="ver" hidden><button id="vDown" type="button" aria-label="Lower version">−</button><span id="vNow" aria-live="polite"></span><button id="vUp" type="button" aria-label="Higher version">+</button></div>
   <div class="row">
-    <button class="main" id="go" type="button">Start</button>
+    <button class="main" id="go" type="button">Call up</button>
     <button id="rev" type="button">Reviewed</button>
     <button id="pause" type="button">Pause</button>
     <button id="later" type="button">Not ready, move to end</button>
@@ -167,6 +168,7 @@ document.getElementById('toScreen').href = link('screen'); document.getElementBy
 if (VIEW === 'record') { document.getElementById('rec').hidden = false; document.getElementById('recClass').textContent = ROOM.name; document.getElementById('cloud2').append(document.getElementById('cloud')); }
 // ---- Timing (minutes). Set the session length in the address: ?time=10 ----
 const DEFAULT = ROOM.time >= 1 && ROOM.time <= 60 ? Math.round(ROOM.time) : 5;  // from config.js
+const LEAD    = 1;  // minutes a student gets to reach the front before the timer starts
 const EXTRA   = 2;  // every session stops this long after its set time
 const asked  = Number(new URLSearchParams(location.search).get('time'));
 const TARGET = asked >= 1 && asked <= 60 ? Math.round(asked) : DEFAULT;   // turns yellow: wrap up
@@ -238,6 +240,7 @@ $('wipe').onclick = () => {
 const store = () => { if (!VIEW) try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 function save() { store(); push(); draw(); }
 const mmss = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const lead = () => st.cur && st.cur.since ? Math.max(0, st.cur.since - Date.now()) : 0;   // time left to reach the front
 const spent = () => !st.cur ? 0 : st.cur.acc + (st.cur.since ? Math.max(0, Date.now() - st.cur.since) : 0);
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
@@ -263,33 +266,34 @@ function tell(text, back, ids) {
 const copy = () => JSON.parse(JSON.stringify(st));
 
 function tick() {
-  const ms = spent(), on = !!st.cur, p = !on ? 'idle' : ms >= LIMIT * MIN ? 'over' : ms >= TARGET * MIN ? 'wrap' : 'ok';
-  $('clock').textContent = mmss(ms);
+  const ms = spent(), on = !!st.cur, left = lead(), p = !on ? 'idle' : left ? 'call' : ms >= LIMIT * MIN ? 'over' : ms >= TARGET * MIN ? 'wrap' : 'ok';
+  $('clock').textContent = left ? mmss(left + 999) : mmss(ms);
   $('fill').style.width = Math.min(100, ms / (LIMIT * MIN) * 100) + '%';
-  $('stage').className = CLOCK && (p === 'wrap' || p === 'over') ? p : '';
+  $('stage').className = p === 'call' ? p : CLOCK && (p === 'wrap' || p === 'over') ? p : '';
   const paused = on && !st.cur.since;
   $('state').textContent = !on ? (st.q.length ? 'Up next' : 'Ready when you are')
-    : p === 'over' ? `Time is up, ${mmss(ms - LIMIT * MIN)} over` : paused ? 'Paused' : p === 'wrap' ? `Wrap up, ${mmss(LIMIT * MIN - ms + 999)} left` : 'In review';
+    : left ? 'Coming up. The timer starts in' : p === 'over' ? `Time is up, ${mmss(ms - LIMIT * MIN)} over` : paused ? 'Paused' : p === 'wrap' ? `Wrap up, ${mmss(LIMIT * MIN - ms + 999)} left` : 'In review';
   if (p !== phase) {
     const was = phase; phase = p;
+    if (was === 'call' && p === 'ok') { beep(1); $('say').textContent = 'Timer started.'; draw(); }
     if (was === 'ok' && p === 'wrap') { beep(1); $('say').textContent = `${TARGET} minute${TARGET > 1 ? 's' : ''}. Wrap up.`; }
     if ((was === 'wrap' || was === 'ok') && p === 'over') { beep(3); $('say').textContent = 'Time is up.'; }
   }
-  if (!CLOCK) { $('state').textContent = on ? 'In review now' : st.q.length ? 'Up next' : ''; document.title = `${ROOM.name} class screen`; }
+  if (!CLOCK) { $('state').textContent = left ? 'Come to the front' : on ? 'In review now' : st.q.length ? 'Up next' : ''; document.title = `${ROOM.name} class screen`; }
   else if (VIEW === 'record') document.title = `${ROOM.name} sign-off record`;
-  else document.title = on ? `${mmss(ms)} ${st.cur.name}` : `${ROOM.name} reviews`;
+  else document.title = left ? `${st.cur.name} is coming up` : on ? `${mmss(ms)} ${st.cur.name}` : `${ROOM.name} reviews`;
 }
 
 function draw() {
-  const on = !!st.cur, next = st.q[0];
+  const on = !!st.cur, next = st.q[0], calling = lead() > 0, SLOT = TARGET + LEAD;
   $('who').textContent = on ? st.cur.name : next ? next.name : SCREEN ? 'Join the line' : 'Add a name to begin';
-  $('go').textContent = on ? 'Approved' : 'Start'; $('rev').hidden = $('ver').hidden = !on || !MINE; $('vNow').textContent = on ? 'v' + (st.cur.v || 1) : ''; $('go').disabled = !on && !next; $('go').style.opacity = $('go').disabled ? .35 : 1;
-  $('pause').hidden = !on; $('pause').textContent = on && st.cur.since ? 'Pause' : 'Resume';
-  $('later').hidden = on || st.q.length < 2;
+  $('go').textContent = calling ? 'Start now' : on ? 'Approved' : 'Call up'; $('rev').hidden = $('ver').hidden = !on || calling || !MINE; $('vNow').textContent = on ? 'v' + (st.cur.v || 1) : ''; $('go').disabled = !on && !next; $('go').style.opacity = $('go').disabled ? .35 : 1;
+  $('pause').hidden = !on || calling; $('pause').textContent = on && st.cur.since ? 'Pause' : 'Resume';
+  $('later').hidden = calling ? false : on || st.q.length < 2; $('later').textContent = calling ? 'Not here, move to end' : 'Not ready, move to end';
   $('list').replaceChildren(...st.q.map((s, i) => {
     const li = document.createElement('li'), n = document.createElement('span'), b = document.createElement('b'), w = document.createElement('small'), a = document.createElement('span');
     n.className = 'n'; n.textContent = i + 1; b.textContent = s.name;
-    const wait = i * TARGET + (on ? Math.max(0, Math.ceil(TARGET - spent() / MIN)) : 0);
+    const wait = i * SLOT + (on ? Math.max(0, Math.ceil(TARGET + (lead() - spent()) / MIN)) : 0);
     w.textContent = wait ? `about ${wait} min` : 'next'; b.append(w);
     for (const [t, l, f, off] of [['\u2191', 'Move up', () => { [st.q[i - 1], st.q[i]] = [st.q[i], st.q[i - 1]]; save(); }, !i],
                                   ['\u2715', 'Remove', () => { const c = copy(); st.q.splice(i, 1); tell(`${s.name} removed.`, c); save(); }, false]]) {
@@ -299,7 +303,7 @@ function draw() {
   }));
   const k = st.q.length;
   $('empty').hidden = k > 0; $('list').hidden = !k;
-  $('sum').textContent = k ? `${k} waiting: about ${k * TARGET} min, ${k * LIMIT} at most` : ''; $('sum').hidden = !k;
+  $('sum').textContent = k ? `${k} waiting: about ${k * SLOT} min, ${k * (LIMIT + LEAD)} at most` : ''; $('sum').hidden = !k;
   $('doneBox').hidden = !st.done.length;
   $('done').replaceChildren(...st.done.map(d => { const li = document.createElement('li'), n = document.createElement('span'), t = document.createElement('span'); const e = log()[d.id]; n.textContent = d.name; if (e) { const g = document.createElement('span'); g.className = 'tag'; g.textContent = `  v${e.v} ${STATUS[e.status]}`; n.append(g); } t.textContent = mmss(d.ms); if (d.late) t.className = 'late'; li.append(n, t); return li; }));
   $('mute').textContent = st.mute ? 'Turn sound on' : 'Turn sound off';
@@ -325,12 +329,15 @@ $('rev').onclick = () => finish('reviewed');
 $('vUp').onclick = () => { st.cur.v = Math.min(99, (st.cur.v || 1) + 1); save(); };
 $('vDown').onclick = () => { st.cur.v = Math.max(1, (st.cur.v || 1) - 1); save(); };
 $('go').onclick = () => {
-  if (st.cur) return finish('approved');
-  if (st.q.length) { const s = st.q.shift(); st.cur = {...s, v: nextV(s.name), started: Date.now(), acc: 0, since: Date.now()}; phase = 'ok'; tell(''); try { audio ??= new AudioContext(); audio.resume(); } catch {} }
+  if (lead()) { st.cur.since = st.cur.started = Date.now(); return save(); }
+  if (st.cur) return spent() < 2000 ? undefined : finish('approved');   // a double tap on Start now must not approve
+  if (st.q.length) { const s = st.q.shift(); st.cur = {...s, v: nextV(s.name), started: Date.now() + LEAD * MIN, acc: 0, since: Date.now() + LEAD * MIN}; phase = 'call'; tell(''); try { audio ??= new AudioContext(); audio.resume(); } catch {} }
   save();
 };
 $('pause').onclick = () => { if (!st.cur) return; if (st.cur.since) { st.cur.acc = spent(); st.cur.since = 0; } else st.cur.since = Date.now(); save(); };
-$('later').onclick = () => { const s = st.q.shift(); st.q.push(s); tell(`${s.name} moved to the end.`); save(); };
+$('later').onclick = () => {
+  let s; if (st.cur) { if (!lead()) return; s = {id: st.cur.id, name: st.cur.name, at: st.cur.at}; st.cur = null; phase = ''; } else s = st.q.shift();
+  st.q.push(s); tell(`${s.name} moved to the end.`); save(); };
 $('mute').onclick = () => { st.mute = !st.mute; save(); if (!st.mute) beep(1); };
 $('clear').onclick = () => {
   if (!armed) { armed = setTimeout(() => { armed = 0; $('clear').textContent = 'Clear everyone'; }, 4000); $('clear').textContent = 'Press again to clear'; return; }
@@ -357,7 +364,7 @@ function push() {
   const b = sdk.writeBatch(db), {mute, ...board} = st;
   b.set(at('teacher', 'board'), {json: JSON.stringify(board)});
   b.set(at('teacher', 'session'), {code, until: sdk.Timestamp.fromMillis(Date.now() + HOURS * 60 * MIN)});
-  b.set(at('live', 'status'), {day: st.day, target: TARGET, cur: st.cur ? st.cur.id : null, order: st.q.map(s => s.id), done: st.done.map(d => d.id || '')});
+  b.set(at('live', 'status'), {day: st.day, target: TARGET + LEAD, cur: st.cur ? st.cur.id : null, starts: st.cur ? st.cur.since : 0, order: st.q.map(s => s.id), done: st.done.map(d => d.id || '')});
   taken.splice(0, 400).forEach(i => b.delete(at('signups', i)));   // the name now lives on the board only
   b.commit().then(() => cloud(''), x => cloud(x.code === 'permission-denied' ? "This account can't change the list. Check the email in your Firestore rules." : "The list didn't save online. Phones may be out of date."));
   poster();
