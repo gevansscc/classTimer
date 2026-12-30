@@ -15,24 +15,8 @@ export const classes = {
 // Paste your Firebase web app settings here (Project settings > Your apps > SDK setup).
 // These values are public by design. They are not passwords, and the access rules protect the list.
 // Never put a service account key (a .json file with "private_key") in this repository.
-// While this is null, the timer still works, but only with names typed on this screen.
-export const firebaseConfig = null;
-
-/* Example:
+// Set this to null to run without Firebase, using only names typed on your page.
 export const firebaseConfig = {
-  apiKey: "...",
-  authDomain: "your-project.firebaseapp.com",
-  projectId: "your-project",
-  appId: "..."
-};
-*/
-// Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
-
-// Your web app's Firebase configuration
-const firebaseConfig = {
   apiKey: "AIzaSyACx0l7pdyicJ409acI5HKGGb3JU8wLi2o",
   authDomain: "review-queue-8904d.firebaseapp.com",
   projectId: "review-queue-8904d",
@@ -40,6 +24,3 @@ const firebaseConfig = {
   messagingSenderId: "1021908720005",
   appId: "1:1021908720005:web:40005c8ecc9d4585c04cec"
 };
-
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
