@@ -4,6 +4,7 @@ A one-page sign-up list and timer for in-class storyboard and sketch reviews.
 
 - Students scan the QR code on the class screen and add a first name or nickname. They don't need an account.
 - Their phone shows their place in line, and tells them when they're up. It never shows a result.
+- Android phones buzz once when a student is next, and again when it's their turn. iPhones can't buzz from a web page, so students there can turn on a sound instead. The page must stay open on the screen.
 - Press **Start** when a student sits down, then **Approved** or **Reviewed** when they finish. That saves the sign-off.
 - The clock turns yellow at the session time and red 2 minutes later. The default is 5 minutes, then red at 7.
 - Press **Clear everyone** twice at the end of class. This empties the line and makes a new code. Anyone still waiting is recorded as "Not seen".

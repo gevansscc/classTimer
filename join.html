@@ -27,6 +27,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #big{font-size:150px;line-height:.9;font-weight:800;font-stretch:78%;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 #err{font-weight:650}
 .note{font-size:16px}
+#sound{background:transparent;color:var(--ink);font-size:18px}
+@media (prefers-reduced-motion:no-preference){body.up{animation:turn .5s 4 alternate}@keyframes turn{from{background:var(--yellow)}to{background:#fff}}}
 </style>
 </head>
 <body>
@@ -45,7 +47,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <h1 id="head"></h1>
     <div id="big"></div>
     <p id="more"></p>
+    <p id="how" class="note"></p>
   </section>
+  <button id="sound" type="button" aria-pressed="false" hidden>Turn on sound</button>
   <button id="again" type="button" hidden>Sign up again</button>
 </main>
 <script type="module">
@@ -60,20 +64,57 @@ const keep = m => { me = m; try { m ? localStorage.setItem(KEY, JSON.stringify(m
 const code = (params.get('c') || '').toUpperCase();
 $('code').value = code; $('codeBox').hidden = !!code; $('code').required = !code;
 
+// ---- Alerts: a buzz where the phone allows it (Android), an optional sound, and the yellow screen ----
+const canBuzz = 'vibrate' in navigator && matchMedia('(pointer: coarse)').matches;
+let audio = null, soundOn = false, lock = null;
+function chime(notes) {
+  if (!soundOn || !audio) return;
+  audio.resume().then(() => notes.forEach((f, i) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .22;
+    o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .2);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .22);
+  })).catch(() => {});
+}
+$('sound').onclick = () => {
+  soundOn = !soundOn;
+  if (soundOn) { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); chime([660]); } catch { soundOn = false; } }
+  $('sound').setAttribute('aria-pressed', soundOn); $('sound').textContent = soundOn ? 'Sound is on. Turn off' : 'Turn on sound';
+};
+function alertFor(stage) {   // once each time you become next or up, not on every refresh
+  if ((me.told || '') === stage) return;
+  me.told = stage; try { localStorage.setItem(KEY, JSON.stringify(me)); } catch {}
+  if (stage === 'next') { if (canBuzz) navigator.vibrate(250); chime([660]); }
+  if (stage === 'up') { if (canBuzz) navigator.vibrate([400, 150, 400, 150, 800]); chime([660, 880, 660, 880]); }
+}
+async function awake(on) {   // a locked phone can't buzz, so keep the screen on while waiting
+  try {
+    if (!on) { const l = lock; lock = null; if (l && l !== 1) await l.release(); return; }
+    if (lock || document.hidden || !navigator.wakeLock) return;
+    lock = 1; const l = await navigator.wakeLock.request('screen'); lock = l; l.addEventListener('release', () => { if (lock === l) lock = null; });
+  } catch { lock = null; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) show(); });
+
 function show() {
   $('f').hidden = !!me; $('place').hidden = !me; $('again').hidden = true; document.body.className = '';
-  if (!me) return;
+  if (!me) { $('sound').hidden = true; awake(false); return; }
   let head = `Thanks, ${me.name}`, big = '', more = "Your name was sent. Your place appears here once it's on the class screen.", again = false;
   const at = live ? live.order.indexOf(me.id) : -1;
   if (live && live.cur === me.id) { head = `${me.name}, you're up`; more = 'Bring your work.'; document.body.className = 'up'; }
   else if (live && live.done.includes(me.id)) { head = `All done, ${me.name}`; more = 'Your review is finished for today.'; again = true; }
   else if (at >= 0) {
     const ahead = at + (live.cur ? 1 : 0);
-    head = ahead ? `${me.name}, your place in line` : `${me.name}, you're next`; big = at + 1;
-    more = ahead ? `About ${ahead * live.target} minutes. Keep this page open to follow along.` : 'Get your work ready.';
+    head = at ? `${me.name}, your place in line` : `${me.name}, you're next`; big = at + 1;
+    more = [ahead ? `About ${ahead * live.target} minutes.` : '', at ? '' : 'Get your work ready.'].join(' ').trim();
   } else if (me.seen) { head = `${me.name}, you're off the list`; more = 'Ask your instructor, or sign up again.'; again = true; }
   if (live && !me.seen && (at >= 0 || live.cur === me.id || live.done.includes(me.id))) { me.seen = true; try { localStorage.setItem(KEY, JSON.stringify(me)); } catch {} }
   $('head').textContent = head; $('big').textContent = big; $('big').hidden = !big; $('more').textContent = more; $('again').hidden = !again;
+  const waiting = !again && document.body.className !== 'up';
+  $('how').hidden = $('sound').hidden = !waiting;
+  $('how').textContent = canBuzz ? 'Keep this page open. Your phone will buzz when you\'re next, and again when it\'s your turn.'
+    : 'Keep this page open. The screen turns yellow when it\'s your turn. For an alert you can hear, turn on sound.';
+  awake(waiting);
+  if (live) alertFor(live.cur === me.id ? 'up' : at === 0 ? 'next' : '');
 }
 $('again').onclick = () => keep(null);
 $('f').onsubmit = async e => {
